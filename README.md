@@ -1,138 +1,278 @@
-# Kick song requests in Discord
+# Sadpotify
 
-Kick chatters type `!sr <song name>` or `!sr <song, artist, Spotify, YouTube or SoundCloud link/playlist>`. The bot plays the songs in your Discord voice channel.
+A self-hosted song request bot for [Kick](https://kick.com) streamers. Viewers request songs in Kick chat, and the bot plays them in your Discord voice channel.
 
-## Install (once)
+```text
+viewer:     !sr never gonna give you up
+Sadpotify:  @viewer Queued #1: Rick Astley - Never Gonna Give You Up, plays now.
+```
 
-You need Python 3.13, [ffmpeg](https://ffmpeg.org/) and [Deno](https://deno.com/) or Node.js 22+ (yt-dlp uses it for YouTube). On Windows, open PowerShell in this folder and run:
+## Features
+
+- **Requests from Kick and Discord** by song name or by YouTube, Spotify or SoundCloud link, including playlists
+- **Player panel in Discord** with 16 buttons: pause, seek, loop, shuffle, volume, sound filters, lyrics and more
+- **Autoplay** that keeps similar music going when the queue is empty
+- **Vote skip, mod commands and a block list**
+- **Live settings:** change limits from Discord without a restart
+- **Overlay data for OBS:** current song, singer, cover and progress
+- **Survives restarts:** the queue, settings and block list are saved
+- **Light:** about 60 MB of memory between lookups, and played songs are kept on disk so repeats need no download
+
+Each copy of the bot serves one Kick channel and one Discord server at a time.
+
+## Requirements
+
+- Python 3.13
+- [FFmpeg](https://ffmpeg.org/)
+- [Deno](https://deno.com/) 2.3+ or [Node.js](https://nodejs.org/) 22+, which [yt-dlp](https://github.com/yt-dlp/yt-dlp) needs for YouTube
+- About 500 MB of free memory, because a YouTube lookup needs around 350 MB for a few seconds
+- Up to 1 GB of disk space for saved songs (adjustable)
+
+## Installation
+
+### Windows
 
 ```powershell
+git clone https://github.com/knownasmobin/sadpotify.git
+cd sadpotify
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 copy .env.example .env
 ```
 
-On Linux, see [Linux server](#linux-server).
+### Linux (Debian, Ubuntu)
 
-## Setup (once)
+```bash
+sudo apt update && sudo apt install -y git python3 python3-venv ffmpeg curl unzip
+curl -fsSL https://deno.land/install.sh | sudo DENO_INSTALL=/usr/local sh
+git clone https://github.com/knownasmobin/sadpotify.git
+cd sadpotify
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env
+```
 
-1. Open <https://discord.com/developers/applications>, click **New Application** and name it.
-2. On the **Bot** page, click **Reset Token** and copy the token. Never share it: whoever has it controls the bot.
-3. Open `.env` in this folder and fill in the first two lines:
+## Setup
+
+### 1. Create the Discord bot
+
+1. Open the [Discord developer portal](https://discord.com/developers/applications), click **New Application** and name it.
+2. On the **Bot** page, click **Reset Token** and copy the token.
+3. On the **General Information** page, copy the **Application ID**. Put it into this address and open it to invite the bot to your server:
+
+   ```text
+   https://discord.com/oauth2/authorize?client_id=APPLICATION_ID&scope=bot+applications.commands&permissions=3165184
    ```
-   DISCORD_TOKEN=your token
-   KICK_CHANNEL=your Kick channel name
-   ```
-4. On the **General Information** page, copy the **Application ID**. Put it into this address and open it to invite the bot:
-   `https://discord.com/oauth2/authorize?client_id=APPLICATION_ID&scope=bot+applications.commands&permissions=3165184`
 
-## Replies in Kick chat (optional, once)
+### 2. Fill in `.env`
 
-Without this, answers to Kick commands appear in the Discord channel where you typed `/join`, so chatters can't see them.
+```ini
+DISCORD_TOKEN=your bot token
+KICK_CHANNEL=your Kick channel name
+```
+
+### 3. Let the bot reply in Kick chat (optional)
+
+The bot can read Kick chat without a login. Without this step, its answers appear in Discord, where Kick viewers can't see them.
 
 1. Turn on two-factor authentication in your Kick account settings.
-2. Open <https://kick.com/settings/developer> with your **streamer** account and create an app. Set the redirect URL to exactly:
-   `http://localhost:8787/callback`
-   Leave webhooks off. Under scopes, tick only **Write to chat feed**. Then click **Create a BOT for this app**: replies are posted as that bot.
-3. Put the Client ID and Client Secret in `.env`:
+2. Open the [Kick developer settings](https://kick.com/settings/developer) with your **streamer** account and create an app:
+   - Redirect URL: `http://localhost:8787/callback`
+   - Webhooks: off
+   - Scopes: only **Write to chat feed**
+3. Click **Create a BOT for this app**. Replies are posted as that bot.
+4. Add the app's details to `.env`:
+
+   ```ini
+   KICK_CLIENT_ID=your client ID
+   KICK_CLIENT_SECRET=your client secret
    ```
-   KICK_CLIENT_ID=...
-   KICK_CLIENT_SECRET=...
-   ```
-4. Start the bot. A Kick page opens in your browser: approve it. The login is saved in `.kick_token.json`; keep that file private.
 
-## Use
+5. Start the bot and approve the Kick page that opens in your browser. The login is saved in `.kick_token.json`.
 
-1. Double-click `start.bat` and keep the window open.
-2. Join a voice channel in Discord. `/play` and `/sr` bring the bot into it automatically. Kick requests need `/join` first.
+> **Keep `.env`, `.kick_token.json` and `cookies.txt` private.** They give access to your accounts. Git ignores all three.
 
-| Kick chat | Discord | Does |
+## Usage
+
+1. Start the bot: double-click `start.bat` on Windows, or run `.venv/bin/python bot.py` on Linux.
+2. Join a voice channel in Discord and type `/join`.
+3. Request a song with `!sr` in Kick chat, or with `/play` in Discord.
+
+### Commands for everyone
+
+| Kick chat | Discord | What it does |
 |---|---|---|
-| `!sr <name, link or playlist>` | `/play` or `/sr` | Requests a song or playlist; `/play` also joins your voice channel |
-| `!when` | `/when` | Tells you when your song plays |
-| `!song` | `/song` | Shows the current song's name and singer |
-| `!queue` | `/queue` | Shows what's next |
-| `!voteskip` | `/voteskip` | Votes to skip: 3 votes in Kick chat, or half of the listeners in Discord |
-| `!remove` | `/remove` | Removes your last waiting song |
-| `!songhelp` | | Lists the commands |
 | | `/join` | Brings the bot into your voice channel |
+| `!sr <name or link>` | `/play`, `/sr` | Requests a song or playlist |
+| `!song` | `/song` | Shows the current song and singer |
+| `!queue` | `/queue` | Shows what's next |
+| `!when` | `/when` | Tells you when your song plays |
+| `!remove` | `/remove` | Removes your last waiting song |
+| `!voteskip` | `/voteskip` | Votes to skip the current song |
 | | `/pause` | Pauses or resumes |
+| `!songhelp` | | Lists the commands |
 
-Mods only:
+A skip needs 3 votes in Kick chat, or half of the listeners in Discord.
 
-| Kick chat | Discord | Does |
+### Commands for mods
+
+| Kick chat | Discord | What it does |
 |---|---|---|
 | `!skip` | `/skip` | Skips without a vote |
-| `!sr off`, `!sr on` | `/requests` | Closes or opens requests; mods can always request |
-| `!remove <number>` | `/remove` | Removes any song by its number in the queue |
-| `!block <name>`, `!unblock <name>` | `/block`, `/unblock` | Stops someone from requesting, or allows it again |
-| `!blocksong`, `!blocksong <number>` | `/blocksong` | Blocks the current song or a waiting one |
-| | `/blocked`, `/unblocksong` | Shows what's blocked; allows a song again |
-| | `/settings` | Dashboard to change the limits while the bot runs |
+| `!sr on`, `!sr off` | `/requests` | Opens or closes requests |
+| `!remove <number>` | `/remove <number>` | Removes any song from the queue |
 | `!clear` | | Empties the queue |
+| `!block <name>`, `!unblock <name>` | `/block`, `/unblock` | Stops someone from requesting, or allows it again |
+| `!blocksong [number]` | `/blocksong` | Blocks the current song or a waiting one |
+| | `/blocked`, `/unblocksong` | Shows what's blocked, or allows a song again |
+| | `/settings` | Changes the limits while the bot runs |
 | | `/stop` | Empties the queue and leaves voice |
 
-### Buttons in Discord
+On Kick, mods are the channel's moderators and the streamer. On Discord, they are members with the **Manage Messages** permission.
 
-The "Now playing" message has a progress bar (it moves every 5 seconds), buttons and the list of next songs. You must be in the bot's voice channel to use them.
+### Player panel
+
+Each song gets a "Now playing" message with a progress bar, the next songs and these buttons:
 
 | | | | |
 |---|---|---|---|
 | Previous (mods) | Pause / Resume | Skip (others vote) | Stop (mods) |
-| Back 10 sec | Forward 10 sec (mods) | Restart the song | Loop: one, all, off |
-| Volume down | Volume up | Sound filter | Lyrics, only for you |
-| Shuffle the queue | Autoplay similar songs | Show the queue | Save the song to your DMs |
+| Back 10 sec | Forward 10 sec (mods) | Restart | Loop: one, all, off |
+| Volume down | Volume up | Filter | Lyrics |
+| Shuffle | Autoplay | Queue | Save to your DMs |
 
-On its first start the bot uploads the pictures in the `icons` folder to its own Discord app as emojis. To use other pictures, delete the `songbot_` emojis in the Discord developer portal, replace the files and restart.
+Only people in the bot's voice channel can use them.
 
-**Autoplay** follows the last 5 songs people asked for and lines up 3 songs like them. It doesn't repeat a singer within 5 songs or any of the last 200 songs, and leaves out live versions, covers, karaoke, sped-up edits and long mixes unless one of those requests was one too. A skipped autoplay song doesn't come back, and its singer comes up less until somebody requests them. The panel shows what's up next; while autoplay decides, the menu below the buttons swaps it for another song.
+## Configuration
 
-A volume other than 100% or a filter uses a little more CPU, because the song has to be re-encoded.
+### Settings in Discord
 
-Kick mods are your channel's moderators and you. Discord mods are people with the **Manage Messages** permission; change that in Server Settings > Integrations.
+Mods can change these with `/settings`. Changes apply right away and are kept after a restart.
 
-Each new song is announced in Kick chat while your channel is live, if the bot has a Kick login. Kick requesters are mentioned with @; names of people who request from Discord are never shown in Kick.
+| Setting | Default |
+|---|---|
+| Waiting songs per person | 2 |
+| Queue length | 50 songs |
+| Longest song | 10 minutes |
+| Songs a Kick viewer can add from one playlist | 5 |
+| Votes to skip in Kick chat | 3 |
+| Leave when alone in voice | after 10 minutes |
+| Progress bar update | every 5 seconds |
 
-The queue, volume, filter, loop, autoplay and block list are saved in `state.json` and come back after a restart; type `/join` to continue. `/stop` empties the queue.
+`/settings` can also close song requests and turn off the "Now playing" messages in Kick chat. Those are only sent while the channel is live.
 
-Played songs are kept in the `songs` folder, so a repeated song needs no lookup or download. At 1 GB the bot deletes the ones that weren't played for longest. To change the limit, edit `SAVED_BYTES` at the top of `bot.py` (`0` turns saving off). The folder can be deleted at any time while the bot is stopped.
+### Options in `.env`
 
-If nobody but the bot is in the voice channel for 10 minutes, it leaves and keeps the queue; `/join` continues.
+| Option | Purpose |
+|---|---|
+| `DISCORD_TOKEN` | Discord bot token (required) |
+| `KICK_CHANNEL` | Kick channel name (required) |
+| `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET` | Replies in Kick chat |
+| `PROXY` | HTTP proxy, such as `http://127.0.0.1:8080`; the system proxy is used if this is empty |
+| `OVERLAY_HOST` | `0.0.0.0` lets other computers read the overlay data |
+| `YTDLP_COOKIES` | Path to a YouTube `cookies.txt`; one next to `bot.py` is found automatically |
+| `YTDLP_COOKIES_FROM_BROWSER` | Reads cookies from a browser on the same computer, such as `firefox` |
+| `INVIDIOUS_URL` | Preferred [Invidious](https://invidious.io/) instances, separated by commas |
 
-Limits: 10 minutes per song, 2 waiting songs per person, 5 songs from a playlist for Kick viewers (mods and Discord can add whole playlists), no livestreams. Spotify, YouTube and SoundCloud playlist links add their individual tracks to the queue (up to the 50-song queue limit). Mods change these limits, the number of votes and the leave time with `/settings`, without a restart.
-
-Spotify links are looked up with Spotify's public track information, then the bot finds the closest YouTube version and plays that (Spotify's audio stream itself needs a Spotify login). If YouTube has no usable version it tries SoundCloud. SoundCloud label tracks that are DRM protected are matched on YouTube instead. Spotify, YouTube and SoundCloud playlist links queue each track separately (up to the 50-song queue limit), so the 2-waiting-song limit applies to those tracks too. Before playing, yt-dlp downloads the audio to a temporary file; this avoids expired links, broken proxy streams and format mismatches for YouTube, SoundCloud and Spotify requests alike.
-
-## Problems
-
-- **Songs suddenly stop working:** YouTube changed something. Update yt-dlp:
-  `.venv\Scripts\python -m pip install -U "yt-dlp[default]"`
-- **YouTube says "confirm you're not a bot":** make sure Deno or Node.js is installed (`deno --version` or `node --version`), because yt-dlp needs it for YouTube challenges. The bot already retries with alternate YouTube players. If it still happens, export a `cookies.txt` from a browser logged in to YouTube, put it next to `bot.py`, and restart (or set `YTDLP_COOKIES=cookies.txt` in `.env`). Keep the cookies file private. If the browser is on the same machine, `YTDLP_COOKIES_FROM_BROWSER=chrome` in `.env` is an alternative. After the cookies expire, the bot automatically falls back to a public Invidious instance (no API key is needed); set `INVIDIOUS_URL=` in `.env` to a comma-separated list of preferred instances if the default is down.
-- **A Spotify song plays the wrong video:** its title/artist is used to search YouTube. Request the exact YouTube version instead for that song.
-- **The bot joins voice and sends audio, but nobody hears anything:** a fresh install can pick up davey 0.2, which is incompatible with discord.py 2.7.1's voice encryption. Install the pinned version from `requirements.txt` (`davey>=0.1.0,<0.2.0`) and restart. The log line `Voice check` should say `encryption ready`.
-- **Bot joins but there is no sound, or `/join` fails:** Discord voice uses UDP, which an HTTP proxy doesn't carry. Turn on TUN mode (or "VPN mode") in your proxy app.
-- **Nothing connects:** set `PROXY=` in `.env`, for example `http://127.0.0.1:2080`.
+Saved songs go into the `songs` folder. At 1 GB, the ones not played for the longest time are deleted. To change the limit, edit `SAVED_BYTES` in `bot.py`; `0` turns saving off.
 
 ## OBS overlay
 
-The bot shares the current song, singer, time and cover on port 8788. An overlay page can read it from `/now-playing` and `/cover`; the overlay page itself is not part of this project.
+The bot serves the current song on port 8788, for use in your own overlay page. This project doesn't include a page.
 
-- **Bot and OBS on the same PC:** nothing to set. Use your overlay page as the browser source in OBS.
-- **Bot on a server:** put `OVERLAY_HOST=0.0.0.0` in the server's `.env`, open TCP port 8788 in its firewall, restart the bot, and add `?bot=http://SERVER_IP:8788` to the end of the overlay's address in OBS.
+`GET /now-playing` returns:
 
-Anyone who knows the server's address can then see what's playing, but can't control anything.
-
-## Linux server
-
-Copy the project to `~/songbot`, **without** a Windows `.venv` folder. Bring your `.env` and, if you have one, `.kick_token.json`; both hold secrets, so copy them directly and never through GitHub. Then on the server:
-
-```bash
-sudo apt update && sudo apt install -y python3 python3-venv ffmpeg curl unzip
-curl -fsSL https://deno.land/install.sh | sudo DENO_INSTALL=/usr/local sh
-cd ~/songbot
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python bot.py
+```json
+{
+  "playing": true,
+  "title": "Never Gonna Give You Up",
+  "artist": "Rick Astley",
+  "cover": "id=youtube%3AdQw4w9WgXcQ",
+  "positionMs": 83000,
+  "durationMs": 213000
+}
 ```
 
-Stop your old copy of the bot before starting the server copy, otherwise both use the same Kick login. For 24/7 running, create a systemd service with `WorkingDirectory` set to the project folder and `ExecStart` set to `.venv/bin/python bot.py`, then enable it with `systemctl`. Only the OBS overlay needs an open port (see above). If YouTube is blocked on the server, fill `PROXY` in `.env`; Discord voice still needs a TUN/VPN connection because an HTTP proxy cannot carry its UDP audio.
+- When nothing plays, the answer is only `{"playing": false}`.
+- Load the cover from `/cover?` followed by the `cover` value. It's `null` while the cover is loading and empty if there is none.
+
+If the bot and OBS run on different computers, set `OVERLAY_HOST=0.0.0.0` and open TCP port 8788 on the bot's computer. Anyone who can reach that port can see what's playing, but can't control the bot.
+
+## Running on a server
+
+The Kick login needs a browser on the same computer as the bot. For a server without one, run the bot on your own computer once, approve the login, then copy `.kick_token.json` to the server. Don't keep both copies running, or every request is answered twice.
+
+To keep the bot running, create `/etc/systemd/system/sadpotify.service` and adjust the user and paths:
+
+```ini
+[Unit]
+Description=Sadpotify
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=youruser
+WorkingDirectory=/home/youruser/sadpotify
+ExecStart=/home/youruser/sadpotify/.venv/bin/python bot.py
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl enable --now sadpotify
+```
+
+## How it works
+
+- **Kick chat** is read through the same public websocket the Kick website uses. It's unofficial, so a change at Kick can break it. Replies use Kick's official API.
+- **Spotify links** only supply the song's name and artist. The bot plays the closest match on YouTube, or on SoundCloud if YouTube has none, so it can sometimes pick a different version.
+- **Autoplay** follows the last 5 requested songs. It avoids repeating a singer within 5 songs or any of the last 200 songs, and skips covers, live versions and long mixes unless someone requested one.
+- **Names from Discord** are never shown in Kick chat.
+
+## Troubleshooting
+
+**Songs suddenly stop working.** YouTube probably changed something. Update yt-dlp and restart the bot:
+
+```powershell
+.venv\Scripts\python -m pip install -U "yt-dlp[default]"
+```
+
+On Linux, use `.venv/bin/python` instead.
+
+**YouTube is blocking the bot.** This is common on shared proxies and servers. Check that Deno or Node.js is installed and yt-dlp is up to date. If it continues, put a `cookies.txt` exported from a browser signed in to YouTube next to `bot.py`. Use a spare account, because YouTube can ban accounts used this way.
+
+**The bot joins, but there's no sound.** Discord voice needs UDP, which HTTP proxies don't carry; use a VPN or your proxy app's TUN mode. The `Voice check` line in the log should say `encryption ready`. If it doesn't, reinstall the versions in `requirements.txt`.
+
+**A Spotify link plays the wrong version.** Request the YouTube link of the version you want.
+
+**A slash command is missing.** Press Ctrl+R in Discord to refresh it.
+
+## Development
+
+Run the tests on Windows:
+
+```powershell
+.venv\Scripts\python -m unittest
+```
+
+| File | Contents |
+|---|---|
+| `bot.py` | Song lookup, queue, playback and commands |
+| `panel.py` | Discord buttons and the settings menu |
+| `autoplay.py` | Picks similar songs |
+| `kick_chat.py` | Kick login and chat messages |
+| `overlay.py` | Overlay data for OBS |
+
+To use other button icons, replace the pictures in `icons`, delete the `songbot_` emojis from your app in the Discord developer portal, and restart the bot.
+
+## License
+
+[MIT](LICENSE)
+
+## Credits and disclaimer
+
+Built with [discord.py](https://github.com/Rapptz/discord.py), [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org/). The button icons are from [Lucide](https://lucide.dev) and use the [ISC license](icons/LICENSE).
+
+This project isn't affiliated with Kick, Discord, YouTube, Spotify or SoundCloud. Downloading or streaming music may break a service's terms or copyright law, and songs played on stream can get your videos muted or removed. You're responsible for how you use it.
