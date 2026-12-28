@@ -1,0 +1,8 @@
+.env
+.venv/
+__pycache__/
+.kick_token.json
+cookies.txt
+state.json
+songs/
+*.zip
