@@ -57,7 +57,8 @@ DISCORD_TAG = " (Discord)"  # marks requesters from Discord; Kick names have no 
 
 log = logging.getLogger("songbot")
 HERE = Path(__file__).parent
-SAVED_FOLDER = HERE / "songs"  # songs played before, so they needn't be downloaded again
+DATA = Path(os.getenv("DATA_DIR") or HERE)  # what the bot saves; the Docker image sets DATA_DIR
+SAVED_FOLDER = DATA / "songs"  # songs played before, so they needn't be downloaded again
 SAVED_BYTES = 10 ** 9  # 1 GB; 0 = don't save songs
 HELP = ("!sr <name, link or playlist>, !song, !queue, !when, !voteskip, !remove. "
         "Mods: !skip, !clear, !sr on/off, !remove <number>, !block <name>, !unblock <name>, !blocksong")
@@ -322,12 +323,12 @@ def ytdlp_cookies():
     if path:
         path = Path(path).expanduser()
         if not path.is_absolute():
-            path = HERE / path
+            path = DATA / path
         return ["--cookies", str(path)]
     browser = os.getenv("YTDLP_COOKIES_FROM_BROWSER")
     if browser:
         return ["--cookies-from-browser", browser]
-    default = HERE / "cookies.txt"
+    default = DATA / "cookies.txt"
     return ["--cookies", str(default)] if default.is_file() else []
 
 
@@ -1183,7 +1184,7 @@ class Bot(discord.Client):
     async def send_replies(self):
         """Answer in Kick chat, or in the Discord channel without a Kick login."""
         if (cid := os.getenv("KICK_CLIENT_ID")) and (secret := os.getenv("KICK_CLIENT_SECRET")):
-            kick = KickChat(self.http_session, cid, secret, HERE / ".kick_token.json")
+            kick = KickChat(self.http_session, cid, secret, DATA / ".kick_token.json")
             try:
                 await kick.login()
                 self.kick = kick
@@ -2129,6 +2130,11 @@ def add_commands(bot):
     async def show_queue(i: discord.Interaction):
         await i.response.send_message(bot.queue_text())
 
+    @command("clear", "Empty the queue; the current song keeps playing", mods_only=True)
+    async def clear(i: discord.Interaction):
+        bot.clear_queue()
+        await i.response.send_message("Queue cleared.")
+
     @command("stop", "Clear the queue and leave voice", mods_only=True)
     async def stop(i: discord.Interaction):
         await i.response.defer()
@@ -2167,7 +2173,7 @@ def main():
     if not token or not re.fullmatch(r"[\w-]+", slug):
         sys.exit("Fill in DISCORD_TOKEN and KICK_CHANNEL in the .env file first.")
     bot = Bot(slug, setup_proxy())
-    bot.load_state(HERE / "state.json")
+    bot.load_state(DATA / "state.json")
     bot.run(token, log_handler=None)
 
 

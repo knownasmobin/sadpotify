@@ -1,0 +1,13 @@
+services:
+  sadpotify:
+    image: ghcr.io/knownasmobin/sadpotify:latest
+    # build: .   # use this instead of "image" to build it yourself
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      OVERLAY_HOST: 0.0.0.0 # inside the container; the port below decides who can reach it
+    ports:
+      - "127.0.0.1:8787:8787" # Kick login, first start only
+      - "${OVERLAY_HOST:-127.0.0.1}:8788:8788" # OBS overlay data
+    volumes:
+      - ./data:/data

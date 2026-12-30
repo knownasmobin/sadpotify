@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import logging
+import os
 import secrets
 import webbrowser
 from urllib.parse import urlencode
@@ -57,7 +58,7 @@ class KickChat:
         runner = web.AppRunner(server, access_log=None)
         await runner.setup()
         try:
-            await web.TCPSite(runner, "localhost", PORT).start()
+            await web.TCPSite(runner, os.getenv("KICK_LOGIN_HOST") or "localhost", PORT).start()
             url = f"{AUTH}/authorize?" + urlencode({
                 "response_type": "code", "client_id": self.app["client_id"],
                 "redirect_uri": REDIRECT, "scope": "chat:write", "state": state,

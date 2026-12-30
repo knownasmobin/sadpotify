@@ -1,0 +1,10 @@
+# Only what the bot needs, so tokens and cookies can never end up in the image.
+*
+!bot.py
+!panel.py
+!autoplay.py
+!kick_chat.py
+!overlay.py
+!requirements.txt
+!icons
+!LICENSE

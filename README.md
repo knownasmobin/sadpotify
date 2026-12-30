@@ -52,6 +52,33 @@ python3 -m venv .venv
 cp .env.example .env
 ```
 
+### Docker
+
+The [image](https://github.com/knownasmobin/sadpotify/pkgs/container/sadpotify) for x86-64 and ARM64 includes everything the bot needs. Get the two setup files:
+
+```bash
+mkdir sadpotify && cd sadpotify
+curl -fsSLO https://raw.githubusercontent.com/knownasmobin/sadpotify/main/compose.yaml
+curl -fsSL -o .env https://raw.githubusercontent.com/knownasmobin/sadpotify/main/.env.example
+```
+
+Fill in `.env` as described in [Setup](#setup), then start the bot:
+
+```bash
+docker compose up -d
+```
+
+| Task | Command |
+|---|---|
+| See the log | `docker compose logs -f` |
+| Update the bot and yt-dlp | `docker compose pull && docker compose up -d` |
+| Stop | `docker compose down` |
+
+- **Your data** is in the `data` folder: the queue, settings, saved songs and Kick login. A `cookies.txt` for YouTube goes there too. To move an existing installation, stop it and copy its `state.json`, `.kick_token.json` and `songs` into `data`.
+- **Kick login:** the address to open is in the log. If the bot runs on a server, first run `ssh -L 8787:localhost:8787 you@SERVER_IP` on your own computer and keep it open, then open the address there.
+- **OBS on another computer:** set `OVERLAY_HOST=0.0.0.0` in `.env`. Docker opens the port past firewalls such as `ufw`.
+- **Proxy:** `127.0.0.1` means the container itself, so `PROXY` needs an address that the container can reach.
+
 ## Setup
 
 ### 1. Create the Discord bot
@@ -90,7 +117,7 @@ The bot can read Kick chat without a login. Without this step, its answers appea
 
 5. Start the bot and approve the Kick page that opens in your browser. The login is saved in `.kick_token.json`.
 
-> **Keep `.env`, `.kick_token.json` and `cookies.txt` private.** They give access to your accounts. Git ignores all three.
+> **Keep `.env`, `.kick_token.json` and `cookies.txt` private.** They give access to your accounts. Git and the Docker image leave out all three.
 
 ## Usage
 
@@ -121,7 +148,7 @@ A skip needs 3 votes in Kick chat, or half of the listeners in Discord.
 | `!skip` | `/skip` | Skips without a vote |
 | `!sr on`, `!sr off` | `/requests` | Opens or closes requests |
 | `!remove <number>` | `/remove <number>` | Removes any song from the queue |
-| `!clear` | | Empties the queue |
+| `!clear` | `/clear` | Empties the queue; the current song keeps playing |
 | `!block <name>`, `!unblock <name>` | `/block`, `/unblock` | Stops someone from requesting, or allows it again |
 | `!blocksong [number]` | `/blocksong` | Blocks the current song or a waiting one |
 | | `/blocked`, `/unblocksong` | Shows what's blocked, or allows a song again |
@@ -239,7 +266,7 @@ sudo systemctl enable --now sadpotify
 .venv\Scripts\python -m pip install -U "yt-dlp[default]"
 ```
 
-On Linux, use `.venv/bin/python` instead.
+On Linux, use `.venv/bin/python` instead. With Docker, run `docker compose pull && docker compose up -d`; the image is rebuilt every week with the newest yt-dlp.
 
 **YouTube is blocking the bot.** This is common on shared proxies and servers. Check that Deno or Node.js is installed and yt-dlp is up to date. If it continues, put a `cookies.txt` exported from a browser signed in to YouTube next to `bot.py`. Use a spare account, because YouTube can ban accounts used this way.
 
@@ -256,6 +283,8 @@ Run the tests on Windows:
 ```powershell
 .venv\Scripts\python -m unittest
 ```
+
+GitHub Actions runs them inside the Docker image on every push and pull request, and publishes the image from `main` if they pass.
 
 | File | Contents |
 |---|---|
