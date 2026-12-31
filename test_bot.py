@@ -1,6 +1,7 @@
 """Run: .venv\\Scripts\\python -m unittest"""
 import asyncio
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -1288,6 +1289,27 @@ class KickLogin(unittest.IsolatedAsyncioTestCase):
                     with self.assertRaises(kick_chat.LoginNeeded):
                         await kick.send("lost")
                     self.assertFalse(file.exists())
+
+
+class Playback(unittest.TestCase):
+    def test_every_format_volume_and_filter(self):
+        """Runs the real FFmpeg, so one without a needed format or filter is noticed."""
+        async def make():
+            return bot.Bot("x", None)
+        b = asyncio.run(make())
+        with tempfile.TemporaryDirectory() as folder:
+            for name, codec in (("a.webm", "libopus"), ("a.m4a", "aac"), ("a.mp3", "libmp3lame")):
+                b.path, b.opus = Path(folder) / name, codec == "libopus"
+                subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=4",
+                                "-ac", "2", "-ar", "48000", "-c:a", codec, str(b.path)], check=True)
+                for b.filter in bot.FILTERS:
+                    for b.volume in (100, 50):
+                        with self.subTest(file=name, filter=b.filter, volume=b.volume):
+                            source, frames = b.make_source(1), 0
+                            while packet := source.read():
+                                frames += len(packet) > 10  # smaller ones are silence
+                            source.cleanup()
+                            self.assertAlmostEqual(frames, 3 * 50 / b.speed, delta=12)
 
 
 if __name__ == "__main__":
