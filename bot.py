@@ -1261,15 +1261,15 @@ class Bot(discord.Client):
     def save_state(self):
         if not self.state_file:
             return
-        songs = [asdict(s) for s in [self.current, *self.queue] if s]
+        # Only what people asked for. After a restart, autoplay waits for a new request.
+        songs = [asdict(s) for s in [self.current, *self.queue] if s and s.user != "autoplay"]
         for song in songs:
             del song["fetched"]
         text = json.dumps({
             "queue": songs, "volume": self.volume, "filter": self.filter,
             "loop": self.loop_mode, "autoplay": self.autoplay, "open": self.requests_open,
             "blocked_users": self.blocked_users, "blocked_songs": self.blocked_songs,
-            "requested": list(self.requested), "heard": list(self.heard),
-            "skipped": list(self.skipped), "disliked": self.disliked,
+            "heard": list(self.heard), "skipped": list(self.skipped), "disliked": self.disliked,
             "announcements": self.announcements, "settings": {k: globals()[k] for k in SETTINGS},
         }, ensure_ascii=False, indent=1)
         try:  # write next to it, then swap, so a crash can't leave half a file
@@ -1286,7 +1286,7 @@ class Bot(discord.Client):
             return
         try:
             state = json.loads(path.read_text(encoding="utf-8"))
-            queue = deque(Song(**s) for s in state["queue"])
+            queue = deque(Song(**s) for s in state["queue"] if s["user"] != "autoplay")
             volume = max(10, min(150, int(state["volume"])))
             users, songs = list(state["blocked_users"]), list(state["blocked_songs"])
         except (OSError, ValueError, KeyError, TypeError) as e:
@@ -1299,7 +1299,7 @@ class Bot(discord.Client):
         self.autoplay = bool(state.get("autoplay"))
         self.requests_open = bool(state.get("open", True))
         self.announcements = bool(state.get("announcements", True))
-        for name in ("requested", "heard", "skipped"):
+        for name in ("heard", "skipped"):
             getattr(self, name).extend(r for r in state.get(name) or [] if set(r) == set(RECORD))
         self.disliked = {str(k): int(v) for k, v in (state.get("disliked") or {}).items()}
         for key, value in (state.get("settings") or {}).items():
@@ -1760,7 +1760,7 @@ class Bot(discord.Client):
     def fill_upcoming(self):
         """Line up songs for autoplay in the background, if there's room."""
         if ((self.filling and not self.filling.done()) or len(self.upcoming) >= UPCOMING
-                or time.monotonic() < self.fill_after or not (self.requested or self.heard)):
+                or time.monotonic() < self.fill_after or not self.requested):
             return
         self.filling = asyncio.create_task(self._fill_upcoming())
 

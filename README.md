@@ -15,7 +15,7 @@ Sadpotify:  @viewer Queued #1: Rick Astley - Never Gonna Give You Up, plays now.
 - **Vote skip, mod commands and a block list**
 - **Live settings:** change limits from Discord without a restart
 - **Overlay data for OBS:** current song, singer, cover and progress
-- **Survives restarts:** the queue, settings and block list are saved
+- **Survives restarts:** waiting requests, settings and the block list are saved; autoplay waits for a new request
 - **Light:** about 60 MB of memory between lookups, and played songs are kept on disk so repeats need no download
 
 Each copy of the bot serves one Kick channel and one Discord server at a time.

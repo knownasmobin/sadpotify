@@ -1055,7 +1055,21 @@ class Queueing(unittest.IsolatedAsyncioTestCase):
                              [("1", "u1", "Singer"), ("2", "u2", "Singer")])
             self.assertEqual((new.volume, new.loop_mode, new.filter, new.requests_open, new.blocked_users),
                              (70, "queue", "8D", False, ["troll"]))
-            self.assertEqual((new.disliked, len(new.skipped), len(new.heard), len(new.requested)), ({"x": 2}, 1, 1, 1))
+            self.assertEqual((new.disliked, len(new.skipped), len(new.heard), len(new.requested)), ({"x": 2}, 1, 1, 0))
+            # Autoplay's own songs don't come back, and it waits for a new request.
+            self.bot.current.user, self.bot.autoplay = "autoplay", True
+            self.bot.save_state()
+            new = bot.Bot("someone")
+            new.load_state(file)
+            self.assertEqual(([s.id for s in new.queue], new.autoplay), (["2"], True))
+            new.fill_upcoming()
+            self.assertIsNone(new.filling)
+            old = json.loads(file.read_text("utf-8"))  # files from older versions have them
+            old["queue"][0]["user"], old["requested"] = "autoplay", old["heard"]
+            file.write_text(json.dumps(old), "utf-8")
+            new = bot.Bot("someone")
+            new.load_state(file)
+            self.assertEqual((len(new.queue), len(new.requested)), (0, 0))
             file.write_text("{broken")
             fresh = bot.Bot("someone")
             fresh.load_state(file)
